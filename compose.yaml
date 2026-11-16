@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-quantumdesk}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - quantum-options-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL_CONTAINER:-postgresql://postgres:change-me@db:5432/quantumdesk}
+      POSITION_PASSWORD: ${POSITION_PASSWORD:?Set POSITION_PASSWORD in .env}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      FINNHUB_ENABLED: ${FINNHUB_ENABLED:-true}
+      FINNHUB_REQUEST_INTERVAL_MS: ${FINNHUB_REQUEST_INTERVAL_MS:-1200}
+      POLYGON_API_KEY: ${POLYGON_API_KEY:-}
+      POLYGON_ENABLED: ${POLYGON_ENABLED:-true}
+      MASSIVE_API_KEY: ${MASSIVE_API_KEY:-}
+      GEXBOT_API_KEY: ${GEXBOT_API_KEY:-}
+      GEXBOT_ENABLED: ${GEXBOT_ENABLED:-true}
+      GEXBOT_REFRESH_INTERVAL_MS: ${GEXBOT_REFRESH_INTERVAL_MS:-300000}
+      SCHWAB_CLIENT_ID: ${SCHWAB_CLIENT_ID:-}
+      SCHWAB_CLIENT_SECRET: ${SCHWAB_CLIENT_SECRET:-}
+      SCHWAB_REDIRECT_URI: ${SCHWAB_REDIRECT_URI:-}
+      SCHWAB_TOKEN_ENCRYPTION_KEY: ${SCHWAB_TOKEN_ENCRYPTION_KEY:-}
+      SCHWAB_ENABLED: ${SCHWAB_ENABLED:-false}
+      OPTIONS_DISCOVERY_ENABLED: ${OPTIONS_DISCOVERY_ENABLED:-false}
+      YAHOO_FINANCE_ENABLED: ${YAHOO_FINANCE_ENABLED:-true}
+      MARKET_DATA_SYMBOLS: ${MARKET_DATA_SYMBOLS:-}
+      MARKET_DATA_REFRESH_INTERVAL_MS: ${MARKET_DATA_REFRESH_INTERVAL_MS:-300000}
+      SECTOR_DISCOVERY_REFRESH_INTERVAL_MS: ${SECTOR_DISCOVERY_REFRESH_INTERVAL_MS:-3600000}
+      OPTIONS_MIN_VOLUME: ${OPTIONS_MIN_VOLUME:-100}
+      OPTIONS_MIN_OPEN_INTEREST: ${OPTIONS_MIN_OPEN_INTEREST:-500}
+      OPTIONS_MAX_SPREAD_PERCENT: ${OPTIONS_MAX_SPREAD_PERCENT:-10}
+      OPTIONS_MIN_DTE: ${OPTIONS_MIN_DTE:-7}
+      OPTIONS_MAX_DTE: ${OPTIONS_MAX_DTE:-60}
+      OPTIONS_MIN_ABS_DELTA: ${OPTIONS_MIN_ABS_DELTA:-0.20}
+      OPTIONS_MAX_ABS_DELTA: ${OPTIONS_MAX_ABS_DELTA:-0.80}
+      POSITIONS_PORT: 3001
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173},http://localhost:8080,http://127.0.0.1:8080
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Lax}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: frontend.Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  quantum-options-postgres-data:
