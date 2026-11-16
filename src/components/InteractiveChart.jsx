@@ -53,7 +53,7 @@ export default function InteractiveChart({ data, evaluation, symbol }) {
       <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
           <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
-            3-Day Reversal Signal Verification Matrix
+            3-Day Reversal Check & Story
           </span>
           <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${
             evaluation?.status === 'CONFIRMED' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
@@ -65,6 +65,15 @@ export default function InteractiveChart({ data, evaluation, symbol }) {
           </span>
         </div>
 
+        <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2.5">
+          <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Overall story
+          </span>
+          <p role="status" className="mt-1 text-xs leading-relaxed text-slate-200">
+            {evaluation?.narrative || 'At least four daily candles are needed to explain the D1, D2, and D3 checks.'}
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {evaluation?.criteria?.map((item) => {
             const isHoveredDay = 
@@ -73,13 +82,13 @@ export default function InteractiveChart({ data, evaluation, symbol }) {
               (item.id === 3 && hoveredIndex === reversalIndexes.d3);
 
             return (
-              <div 
-                key={item.id} 
-                className={`p-3 rounded-lg border font-mono text-xs transition-all ${
+              <div
+                key={item.id}
+                className={`space-y-2 p-3 rounded-lg border font-mono text-xs transition-all ${
                   isHoveredDay
                     ? 'bg-emerald-950/60 border-emerald-400 text-slate-100 ring-1 ring-emerald-400 shadow-md shadow-emerald-950'
-                    : item.passed 
-                    ? 'bg-emerald-950/20 border-emerald-500/40 text-slate-200' 
+                    : item.passed
+                    ? 'bg-emerald-950/20 border-emerald-500/40 text-slate-200'
                     : 'bg-rose-950/20 border-rose-500/30 text-slate-400'
                 }`}
               >
@@ -94,7 +103,22 @@ export default function InteractiveChart({ data, evaluation, symbol }) {
                     <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">{item.detail}</p>
+                {item.id === 1 ? (
+                  <p className={`rounded border px-2 py-1.5 text-[11px] leading-relaxed ${
+                    item.passed
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                      : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                  }`}>
+                    <span className="font-bold">{item.passed ? 'Matched trigger: ' : 'No matching trigger: '}</span>
+                    {item.matchedConditions?.length ? item.matchedConditions.join(' · ') : 'None'}
+                  </p>
+                ) : (
+                  <p className="text-[11px] leading-relaxed text-slate-200">{item.interpretation}</p>
+                )}
+                <p className="break-words text-[10px] leading-relaxed text-slate-400">{item.detail}</p>
+                <p className="border-t border-slate-700/70 pt-2 text-[10px] leading-relaxed text-slate-500">
+                  Rule: {item.rule}
+                </p>
               </div>
             );
           })}
@@ -218,13 +242,13 @@ export default function InteractiveChart({ data, evaluation, symbol }) {
         </svg>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 px-1">
-        <span className="flex items-center gap-3">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-cyan-400 inline-block"></span> D1: Capitulation Wick</span>
+      <div className="flex flex-col gap-2 px-1 text-[11px] font-mono text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-cyan-400 inline-block"></span> D1: Exhaustion proxy</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-amber-400 inline-block"></span> D2: Higher Low</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-emerald-400 inline-block"></span> D3: Reclaim 5-EMA</span>
         </span>
-        <span>Hover candles or D1/D2/D3 badges for details</span>
+        <span>Volume is context only; hover chart candles or badges for values.</span>
       </div>
     </div>
   );

@@ -164,7 +164,10 @@ export class MarketDataWorker {
       this.refresh().catch((error) => this.logger.error('Scheduled market-data refresh failed:', error));
     }, this.refreshIntervalMs);
     this.timer.unref?.();
-    this.refresh().catch((error) => this.logger.error('Initial market-data refresh failed:', error));
+    this.rebuildStoredAnalysis()
+      .catch((error) => this.logger.error('Persisted market-data analysis rebuild failed:', error))
+      .then(() => this.refresh())
+      .catch((error) => this.logger.error('Initial market-data refresh failed:', error));
   }
 
   stop() {
@@ -239,6 +242,29 @@ export class MarketDataWorker {
       ...await this.repository.getSnapshot(),
       refreshIntervalMs: this.refreshIntervalMs
     };
+  }
+
+  async rebuildStoredAnalysis() {
+    const [symbols, snapshot] = await Promise.all([
+      this.repository.getSymbols(),
+      this.repository.getSnapshot()
+    ]);
+    const results = symbols.flatMap((symbol) => {
+      const candles = snapshot.candles[symbol] || [];
+      const quote = snapshot.quotes[symbol] || null;
+      if (candles.length === 0 && !quote) return [];
+
+      const analysis = analyzeMarketData(candles, quote?.price);
+      return [{
+        symbol,
+        evaluation: analysis.evaluation,
+        justification: analysis.justification,
+        stats: calculateMarketStats(quote, analysis.candles)
+      }];
+    });
+
+    if (results.length > 0) await this.repository.saveAnalysisResults(results);
+    return results.length;
   }
 
   async refresh() {

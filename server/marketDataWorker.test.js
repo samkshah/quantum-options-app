@@ -48,6 +48,12 @@ const makeRepository = (initialSymbols) => {
     },
     async saveSnapshots(snapshots) {
       snapshots.forEach((snapshot) => rows.set(snapshot.symbol, snapshot));
+    },
+    async saveAnalysisResults(results) {
+      results.forEach((result) => {
+        const row = rows.get(result.symbol);
+        if (row) rows.set(result.symbol, { ...row, ...result });
+      });
     }
   };
 };
@@ -111,6 +117,44 @@ test('refreshes, analyzes, and persists market data on the backend', async () =>
   assert.deepEqual(staleSnapshot.candles.XYZ, snapshot.candles.XYZ);
   assert.equal(staleSnapshot.symbolUpdatedAt.XYZ, snapshot.symbolUpdatedAt.XYZ);
   assert.match(staleSnapshot.errors.XYZ, /Yahoo Finance unavailable/);
+});
+
+test('rebuilds stored analysis from cached candles without refreshing provider data', async () => {
+  const lastCheckedAt = '2026-11-15T12:00:00.000Z';
+  const candles = [
+    { open: 10, high: 11, low: 9, close: 10, volume: 100 },
+    { open: 10, high: 10.5, low: 8, close: 9, volume: 120 },
+    { open: 9.5, high: 10.5, low: 8.5, close: 10, volume: 140 },
+    { open: 10, high: 11.5, low: 8.6, close: 11.5, volume: 160 }
+  ];
+  const repository = makeRepository(['XYZ']);
+  await repository.saveSnapshots([{
+    symbol: 'XYZ',
+    quote: { price: 11.5, source: 'Yahoo Finance' },
+    candles,
+    evaluation: { status: 'CONFIRMED', criteria: [{ name: 'D1' }] },
+    justification: { title: 'Legacy result' },
+    stats: {},
+    candleSource: 'Yahoo Finance',
+    error: null,
+    lastCheckedAt,
+    dataUpdatedAt: lastCheckedAt,
+    providerUpdatedAt: { yahooFinance: lastCheckedAt }
+  }]);
+  const worker = new MarketDataWorker({
+    repository,
+    providerEnabled: { finnhub: false, polygon: false, yahooFinance: false },
+    fetchImpl: async () => {
+      throw new Error('Analysis rebuild must not fetch provider data');
+    }
+  });
+
+  assert.equal(await worker.rebuildStoredAnalysis(), 1);
+  const snapshot = await worker.getSnapshot();
+  assert.match(snapshot.evaluations.XYZ.narrative, /Reversal pattern confirmed/);
+  assert.match(snapshot.evaluations.XYZ.criteria[0].detail, /Volume/);
+  assert.equal(snapshot.symbolUpdatedAt.XYZ, lastCheckedAt);
+  assert.equal(snapshot.providerUpdatedAt.XYZ.yahooFinance, lastCheckedAt);
 });
 
 test('refreshes only the requested ticker on demand while scheduled refresh still covers all symbols', async () => {

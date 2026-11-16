@@ -198,4 +198,32 @@ export class MarketDataRepository {
       client.release();
     }
   }
+
+  async saveAnalysisResults(results) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const result of results) {
+        await client.query(
+          `UPDATE market_data_snapshots
+           SET evaluation = $2::jsonb,
+               justification = $3::jsonb,
+               market_stats = $4::jsonb
+           WHERE symbol = $1`,
+          [
+            result.symbol,
+            JSON.stringify(result.evaluation),
+            JSON.stringify(result.justification),
+            JSON.stringify(result.stats)
+          ]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
 }

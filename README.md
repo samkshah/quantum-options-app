@@ -12,7 +12,7 @@ Quantum Desk is a market dashboard and options-position journal. The **backend**
    docker compose up -d --build
    ```
 
-4. Open [http://localhost:8080](http://localhost:8080). The API applies database migrations on startup, loads the saved market-data snapshot, then starts a refresh immediately and on the configured schedule. The Dashboard banner shows the quote/history source and latest data time.
+4. Open [http://localhost:8080](http://localhost:8080). The API applies database migrations on startup, loads the saved market-data snapshot, rebuilds its strategy analysis from cached candles, then starts a provider refresh immediately and on the configured schedule. The Dashboard banner shows the quote/history source and latest data time.
 
 To follow logs or stop the services:
 
@@ -83,8 +83,9 @@ The Compose stack has three services: `web` (Nginx serving the React frontend), 
 ## Market data and recommendations
 
 - Finnhub provides stock quotes and Massive/Polygon.io provides daily history when server-side API keys are configured. Massive is Polygon.io's new name; one API key can be used with both APIs. The Finnhub integration uses one quote request per symbol on each scheduled refresh; free-tier quotas and data entitlements apply. Missing or unavailable provider data falls back to Yahoo Finance where possible. Provider keys belong in the backend environment, never in browser storage.
-- The dashboard identifies the quote and history sources separately and shows data freshness and provider errors. A stale snapshot is retained if a provider is temporarily unavailable.
+- The dashboard identifies quote and history sources separately and shows each provider's last successful update time for the selected ticker. Cached data remains available if a provider is temporarily unavailable.
 - Indicators, reversal confirmation scores, and strategy recommendations are computed and persisted by the backend. The UI displays the returned results; strategy refresh does not recalculate them in the browser.
+- The 3-day reversal view explains each check with the actual price comparisons and an overall sequence narrative. D1 is an exhaustion proxy: it passes on a lower wick greater than 1.1 times the candle body, a break below the prior low, or RSI below 42. Relative volume versus up to 20 prior sessions is shown as context, not a pass/fail condition. D2 requires both a higher low and higher close than D1; D3 requires a close at/above the 5-EMA while holding the D2 low.
 - When configured, GEXBot Classic adds backend-cached 90-day and 0DTE gamma context to the strategy view. Saved-watchlist symbols refresh on the backend schedule; other selected dashboard symbols are fetched on demand and cached separately. The panel reports unsupported tickers individually instead of repeating an unrelated batch error. Old on-demand entries are pruned after 24 hours and stale snapshots are marked so they cannot appear current. The scenario panel compares volume and open-interest GEX, spot versus zero gamma, major GEX levels, and the existing daily confirmation. Conflicting readings produce a wait/no-directional-setup state rather than a forced trade.
 - GEXBot context is conditional, not a contract recommendation: positive aligned GEX is treated as a possible mean-reversion regime; negative aligned GEX as a possible expansion regime. The panel shows a trigger to watch and an invalidation condition. It does not choose strikes or price spreads; a live options-chain provider is still needed for those.
 - The strategy section's quick-glance row uses backend metrics for last daily close, 1-day change, RSI (14), 5-day EMA, and 20-day SMA. RSI/SMA stay unavailable until enough sessions exist instead of showing placeholder values.
